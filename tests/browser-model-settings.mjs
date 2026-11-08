@@ -23,7 +23,7 @@ try {
       if (path === "/conversations") return json({ items: [] });
       if (path === "/model-settings") {
         if (failLoad) return route.fulfill({ status: 503, json: { message: "加载失败，请重试" } });
-        return json({ providers: ["dashscope", "deepseek"].map(provider => ({ provider, configured: Boolean(keys[provider]), maskedKey: keys[provider] ? `••••${keys[provider].slice(-4)}` : "" })) });
+        return json({ providers: ["dashscope", "deepseek", "bocha"].map(provider => ({ provider, configured: Boolean(keys[provider]), maskedKey: keys[provider] ? `••••${keys[provider].slice(-4)}` : "" })) });
       }
       if (path.startsWith("/model-settings/")) {
         const provider = path.split("/").at(-1);
@@ -45,9 +45,9 @@ try {
     await dialog.waitFor();
     const forms = dialog.locator(".provider-form");
     await forms.first().waitFor();
-    assert.equal(await forms.count(), 2);
+    assert.equal(await forms.count(), 3);
     assert.equal(await forms.getByRole("button", { name: "保存", exact: true }).first().isEnabled(), false);
-    for (const [index, provider] of ["dashscope", "deepseek"].entries()) {
+    for (const [index, provider] of ["dashscope", "deepseek", "bocha"].entries()) {
       const key = `sk-${provider}-user-${width}-1234`;
       await forms.nth(index).locator("input").fill(key);
       await forms.nth(index).getByRole("button", { name: "保存", exact: true }).click();

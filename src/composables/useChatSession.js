@@ -282,7 +282,7 @@ export function useChatSession() {
         );
       },
       onRetrieved(event) {
-        if (["missing_user_dashscope_key", "remote_rag_disabled", "retrieval_error"].includes(event.meta?.reason)) {
+        if (["missing_bocha_api_key", "missing_user_dashscope_key", "remote_rag_disabled", "retrieval_error"].includes(event.meta?.reason)) {
           chatError.value = event.meta.message;
         }
       },

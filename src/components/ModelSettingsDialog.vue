@@ -1,12 +1,12 @@
 <template>
-  <el-dialog v-model="visible" :title="zh ? '模型服务设置' : 'Model services'" width="min(560px, calc(100vw - 32px))" :close-on-click-modal="false" destroy-on-close @closed="clearDrafts">
+  <el-dialog class="model-settings-dialog" v-model="visible" :title="zh ? '模型服务设置' : 'Model services'" width="min(560px, calc(100vw - 32px))" :close-on-click-modal="false" destroy-on-close @closed="clearDrafts">
     <p class="settings-note">{{ zh ? '填写你自己的 API Key，模型调用费用由对应服务商账户承担。密钥保存后仅显示尾号。' : 'Use your own API keys. Model usage is billed to your provider account. Only the last four characters are displayed after saving.' }}</p>
     <p v-if="error" class="settings-error" role="alert">{{ error }}</p>
     <div v-if="loading" role="status">{{ zh ? '正在加载…' : 'Loading…' }}</div>
     <template v-else>
       <form v-for="provider in providers" :key="provider.provider" class="provider-form" @submit.prevent="save(provider)">
         <div class="provider-heading">
-          <label :for="`key-${provider.provider}`">{{ provider.provider === 'dashscope' ? (zh ? '阿里云百炼' : 'Alibaba Cloud Bailian') : 'DeepSeek' }}</label>
+          <label :for="`key-${provider.provider}`">{{ providerLabel(provider.provider) }}</label>
           <span>{{ provider.configured ? `${zh ? '已配置' : 'Configured'} ${provider.maskedKey}` : (zh ? '未配置' : 'Not configured') }}</span>
         </div>
         <el-input :id="`key-${provider.provider}`" v-model="drafts[provider.provider]" type="password" show-password autocomplete="new-password" :maxlength="512" :disabled="Boolean(busy) || !loaded" :placeholder="provider.configured ? (zh ? '输入新 Key 以更换' : 'Enter a new key to replace') : (zh ? '请输入 API Key' : 'Enter API key')" />
@@ -17,7 +17,7 @@
       </form>
       <el-button v-if="!loaded" @click="load">{{ zh ? '重新加载' : 'Retry' }}</el-button>
     </template>
-    <p class="settings-note">{{ zh ? '百炼 Key 用于 Qwen、图片理解和知识库向量检索；DeepSeek Key 用于 DeepSeek 对话。摘要使用当前模型所属服务商。只配置 DeepSeek 时可正常聊天，知识库检索需另配百炼 Key。未配置或失效时不会使用平台公用 Key。' : 'Bailian powers Qwen, vision and knowledge retrieval. DeepSeek powers DeepSeek chat. Summaries use the selected provider. Knowledge retrieval also requires a Bailian key. Platform keys are never used as a fallback.' }}</p>
+    <p class="settings-note">{{ zh ? '百炼 Key 用于 Qwen、图片理解和知识库向量检索；DeepSeek Key 用于 DeepSeek 对话，博查 Key 用于联网搜索。摘要使用当前模型所属服务商。只配置 DeepSeek 时可正常聊天，知识库检索需另配百炼 Key。未配置或失效时不会使用平台公用 Key。' : 'Bailian powers Qwen, vision and knowledge retrieval. DeepSeek powers DeepSeek chat, and Bocha powers web search. Summaries use the selected provider. Knowledge retrieval also requires a Bailian key. Platform keys are never used as a fallback.' }}</p>
     <template #footer><el-button @click="visible = false">{{ zh ? '关闭' : 'Close' }}</el-button></template>
   </el-dialog>
 </template>
@@ -31,12 +31,17 @@ import { getModelSettings, saveModelKey, deleteModelKey } from "@/api/modelSetti
 const visible = defineModel({ type: Boolean, default: false });
 const zh = computed(() => locale.value === "zh");
 const providers = ref([]);
-const drafts = ref({ dashscope: "", deepseek: "" });
+const drafts = ref({});
 const loading = ref(false);
 const loaded = ref(false);
 const busy = ref("");
 const error = ref("");
-function clearDrafts() { drafts.value = { dashscope: "", deepseek: "" }; }
+function providerLabel(provider) {
+  if (provider === "dashscope") return zh.value ? "通义千问（阿里云百炼）" : "Qwen (Alibaba Cloud Bailian)";
+  if (provider === "bocha") return zh.value ? "博查联网搜索" : "Bocha Web Search";
+  return "DeepSeek";
+}
+function clearDrafts() { drafts.value = {}; }
 async function load() {
   loading.value = true;
   loaded.value = false;
@@ -60,7 +65,7 @@ async function save(provider) {
 }
 async function remove(provider) {
   try {
-    await ElMessageBox.confirm(zh.value ? "删除后，该服务商的模型需要重新配置 Key 才能使用。" : "You will need to add a key again to use this provider.", zh.value ? "删除 API Key" : "Delete API key", { confirmButtonText: zh.value ? "删除" : "Delete", cancelButtonText: zh.value ? "取消" : "Cancel", type: "warning" });
+    await ElMessageBox.confirm(zh.value ? "删除后，需要重新配置 Key 才能使用该服务。" : "You will need to add a key again to use this provider.", zh.value ? "删除 API Key" : "Delete API key", { confirmButtonText: zh.value ? "删除" : "Delete", cancelButtonText: zh.value ? "取消" : "Cancel", type: "warning" });
   } catch { return; }
   busy.value = `delete-${provider.provider}`;
   error.value = "";
@@ -75,11 +80,12 @@ watch(visible, open => { clearDrafts(); if (open) load(); });
 </script>
 
 <style scoped>
-.settings-note { color: var(--color-muted, #666); font-size: 13px; line-height: 1.7; margin: 0 0 20px; }
-.provider-form { padding: 18px 0; border-top: 1px solid var(--color-rule, #ddd); }
+.settings-note { color: var(--cupro-text-muted, #666); font-size: 13px; line-height: 1.7; margin: 0 0 20px; }
+.provider-form { padding: 16px; margin-bottom: 12px; border: 1px solid var(--cupro-border); border-radius: 14px; background: var(--el-dialog-bg-color); }
+.settings-note:last-child { margin-bottom: 0; }
 .provider-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
-.provider-heading label { font-weight: 600; color: var(--color-ink, #222); }
-.provider-heading span { color: var(--color-muted, #666); font-size: 12px; }
+.provider-heading label { font-weight: 600; color: var(--cupro-text-main, #222); }
+.provider-heading span { color: var(--cupro-text-muted, #666); font-size: 12px; }
 .provider-actions { display: flex; gap: 8px; margin-top: 12px; }
 .provider-actions :deep(.el-button + .el-button) { margin-left: 0; }
 .settings-error { color: var(--color-error, #b42318); font-size: 13px; }
