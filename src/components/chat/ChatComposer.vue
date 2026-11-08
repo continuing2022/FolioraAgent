@@ -12,8 +12,6 @@
         >
           <el-option label="Qwen-plus" value="qwen-plus" />
           <el-option label="Qwen3-VL-Plus · 视觉" value="qwen3-vl-plus" />
-          <el-option label="Qwen-math-turbo" value="qwen-math-turbo" />
-          <el-option label="Qwen-max" value="qwen-max" />
           <el-option label="DeepSeek-v4-Pro" value="deepseek-v4-pro" />
         </el-select>
 
@@ -72,16 +70,13 @@
           v-else
           class="send-btn"
           @click="emit('send')"
-          :disabled="(!input.trim() && !attachments.length) || isUploading || attachments.some(file => file.status === 'error')"
+          :disabled="sendBlocked || (!input.trim() && !attachments.length) || isUploading || attachments.some(file => file.status === 'error')"
         >
           <IconSend />
         </button>
       </div>
     </div>
-    <div class="attachment-hint">{{ locale === 'zh' ? '支持粘贴图片或文件 · 图片 / PDF / MD / TXT / Word (.docx) · 最多 4 个，每个 5 MB · 附件由阿里云存储和分析' : 'Paste images or files · Images / PDF / MD / TXT / Word (.docx) · Up to 4 files, 5 MB each · Stored and analyzed by Alibaba Cloud' }}</div>
     <div class="input-hint">{{ t("input_hint") }}</div>
-    <button type="button" class="key-settings-link" @click="showModelSettings = true">{{ locale === 'zh' ? '模型服务设置 · 配置个人 API Key' : 'Model services · Set your API keys' }}</button>
-    <ModelSettingsDialog v-model="showModelSettings" />
   </div>
 </template>
 
@@ -91,14 +86,12 @@ import { Paperclip } from "lucide-vue-next";
 import { uploadAttachment, deleteAttachment } from "@/api/attachments";
 import { IconSend, IconStop } from "@/components/icons";
 import { locale, t } from "@/i18n";
-import ModelSettingsDialog from "@/components/ModelSettingsDialog.vue";
-const showModelSettings = ref(false);
 
 const input = defineModel({ type: String, required: true });
 const modelName = defineModel("modelName", { type: String, required: true });
 const useNetwork = defineModel("useNetwork", { type: Boolean, required: true });
 const attachments = defineModel("attachments", { type: Array, default: () => [] });
-const props = defineProps({ isStreaming: Boolean, chatError: String });
+const props = defineProps({ isStreaming: Boolean, sendBlocked: Boolean, chatError: String, draft: Object });
 const emit = defineEmits(["send", "stop", "clear-error"]);
 const textareaRef = ref(null);
 const fileInputRef = ref(null);
@@ -159,39 +152,47 @@ async function addFiles(files) {
       return;
     }
   }
+  const draft = props.draft;
   const pending = files.map(file => ({ name: file.name, size: file.size, localId: crypto.randomUUID(), status: "uploading", progress: 0, previewUrl: /^image\/(png|jpeg|webp)$/.test(file.type) ? URL.createObjectURL(file) : "" }));
   pending.forEach(item => { if (item.previewUrl) previewUrls.add(item.previewUrl); });
   attachments.value = [...attachments.value, ...pending];
   for (let index = 0; index < files.length; index++) {
     const item = pending[index];
-    const update = (patch) => { attachments.value = attachments.value.map(value => value.localId === item.localId ? { ...value, ...patch } : value); };
+    const update = (patch) => { draft.attachments = draft.attachments.map(value => value.localId === item.localId ? { ...value, ...patch } : value); };
     try {
       const result = await uploadAttachment(files[index], progress => update({ progress }));
       if (disposed) { void deleteAttachment(result.id).catch(() => {}); continue; }
       update({ ...result, status: "ready" });
-      if (result.mimeType.startsWith("image/")) modelName.value = "qwen3-vl-plus";
+      if (draft === props.draft && result.mimeType.startsWith("image/")) modelName.value = "qwen3-vl-plus";
     } catch (error) { update({ status: "error", error: error.message || "上传失败，请移除后重试" }); }
   }
 }
 async function removeFile(index) {
-  const file = attachments.value[index];
+  const draft = props.draft;
+  const file = draft.attachments[index];
   uploadError.value = "";
   emit("clear-error");
   try {
     if (file.id) await deleteAttachment(file.id);
-    attachments.value = attachments.value.filter(item => item !== file);
+    draft.attachments = draft.attachments.filter(item => item !== file);
+    if (previewUrls.delete(file.previewUrl)) URL.revokeObjectURL(file.previewUrl);
   } catch (error) { uploadError.value = error.message || "移除失败，请重试"; }
 }
-watch(attachments, (files) => {
-  const active = new Set(files.map(file => file.previewUrl));
-  for (const url of previewUrls) if (!active.has(url)) { URL.revokeObjectURL(url); previewUrls.delete(url); }
+watch(() => [props.draft, attachments.value], ([draft, files], [previousDraft, previousFiles]) => {
+  uploadError.value = draft === previousDraft ? uploadError.value : "";
+  if (draft !== previousDraft) return;
+  for (const file of previousFiles) {
+    if (!files.some(item => item.previewUrl === file.previewUrl) && previewUrls.delete(file.previewUrl)) {
+      URL.revokeObjectURL(file.previewUrl);
+    }
+  }
 });
 onUnmounted(() => { disposed = true; previewUrls.forEach(URL.revokeObjectURL); });
 
 function handleKeyDown(event) {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    if (!isUploading.value && !attachments.value.some(file => file.status === "error")) emit("send");
+    if (!props.sendBlocked && !isUploading.value && !attachments.value.some(file => file.status === "error")) emit("send");
   }
 }
 
@@ -226,7 +227,6 @@ watch(
 .attachment-info small { font-size: 11px; color: #8a6a3d; overflow-wrap: anywhere; }
 .attachment-card button { border: 0; background: transparent; cursor: pointer; padding: 4px; font-size: 20px; }
 .attachment-error { color: #b42318; font-size: 13px; overflow-wrap: anywhere; }
-.attachment-hint { max-width: 800px; margin: 8px auto 0; font-size: 11px; color: #8a6a3d; }
 .attach-btn { flex-shrink: 0; width: 36px; height: 42px; border: 0; border-radius: 8px; color: #a26a2c; background: #fff5e8; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .attach-btn:disabled { opacity: .4; cursor: not-allowed; }
 
@@ -309,9 +309,14 @@ watch(
   border: none;
   outline: none;
   resize: none;
-  font-size: 15px;
-  line-height: 1.6;
-  padding: 8px 0;
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  padding: 9px 0;
   color: #2d2d2d;
   background: transparent;
 }
@@ -391,6 +396,4 @@ watch(
   }
 }
 
-.key-settings-link { display: block; margin: 6px auto 0; padding: 4px; border: 0; background: transparent; color: var(--color-accent-text, #9b501e); cursor: pointer; font-size: 12px; }
-.key-settings-link:hover { text-decoration: underline; }
 </style>

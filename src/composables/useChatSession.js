@@ -26,11 +26,9 @@ export function useChatSession() {
     loadConversationMessages,
   } = useConversationMessages();
 
-  const input = ref("");
-  const attachments = ref([]);
-  const chatError = ref("");
-
-  const isStreaming = ref(false);
+  const drafts = ref({});
+  const streamingConversationId = ref(null);
+  const isStreaming = computed(() => streamingConversationId.value !== null);
 
   const useNetwork = ref(false);
 
@@ -41,6 +39,13 @@ export function useChatSession() {
   const messagesEndRef = ref(null);
 
   const currentConvId = ref(null);
+
+  function getDraft(conversationId) {
+    drafts.value[conversationId] ??= { input: "", attachments: [], chatError: "" };
+    return drafts.value[conversationId];
+  }
+
+  const currentDraft = computed(() => getDraft(currentConvId.value));
 
   const currentStream = ref(null);
 
@@ -64,6 +69,13 @@ export function useChatSession() {
     getConversationMessageState(currentConvId.value),
   );
 
+  const sendBlocked = computed(() =>
+    isStreaming.value ||
+    !currentConvId.value ||
+    (!ensureActiveConversation(conversations.value, currentConvId.value)?._local &&
+      !currentMessageState.value.isLoaded),
+  );
+
   const currentMessages = computed(() => currentMessageState.value.items);
 
   const showWelcomeScreen = computed(() => {
@@ -82,21 +94,20 @@ export function useChatSession() {
   });
 
   function resetStreamingState() {
-    isStreaming.value = false;
+    streamingConversationId.value = null;
     currentStream.value = null;
   }
 
   async function setCurrentConversation(conversationId) {
-    if (isStreaming.value) return;
-
+    persistConversationScroll();
     currentConvId.value = conversationId;
     const activeConversation = ensureActiveConversation(
       conversations.value,
       conversationId,
     );
-    if (conversationId === undefined && !activeConversation?._local) return;
+    if (!activeConversation) return;
 
-    if (!activeConversation?._local) {
+    if (!activeConversation._local && conversationId !== streamingConversationId.value) {
       await loadConversationMessages(conversationId);
     }
 
@@ -110,16 +121,17 @@ export function useChatSession() {
   }
 
   function createNewConversation() {
-    const existingLocal = conversations.value.find((item) => item._local);
+    const existingLocal = conversations.value.find((item) =>
+      item._local && item.id !== streamingConversationId.value,
+    );
     if (existingLocal) {
-      currentConvId.value = existingLocal.id;
-      void restoreConversationScroll(existingLocal.id);
+      void setCurrentConversation(existingLocal.id);
       return;
     }
 
     const localConversation = createLocalConversation(t("new_chat"));
     conversations.value = [localConversation, ...conversations.value];
-    currentConvId.value = localConversation.id;
+    void setCurrentConversation(localConversation.id);
   }
 
   async function initConversations() {
@@ -128,7 +140,10 @@ export function useChatSession() {
       ...conversation,
       title: conversation.title || t("new_chat"),
     }));
-    conversations.value = normalized;
+    conversations.value = [...conversations.value, ...normalized.filter(({ id }) =>
+      !ensureActiveConversation(conversations.value, id),
+    )];
+    if (currentConvId.value !== null) return;
 
     if (!normalized.length) {
       createNewConversation();
@@ -143,7 +158,9 @@ export function useChatSession() {
     newConversationId,
     content,
   ) {
-    const localConversation = conversations.value.find((item) => item._local);
+    const localConversation = conversations.value.find((item) =>
+      item._local && item.id === sourceConversationId,
+    );
     if (!localConversation || !newConversationId) return sourceConversationId;
 
     localConversation.id = newConversationId;
@@ -154,6 +171,8 @@ export function useChatSession() {
     delete localConversation._local;
 
     moveConversationMessageState(sourceConversationId, newConversationId);
+    drafts.value[newConversationId] = drafts.value[sourceConversationId];
+    delete drafts.value[sourceConversationId];
 
     if (currentConvId.value === sourceConversationId) {
       currentConvId.value = newConversationId;
@@ -200,16 +219,18 @@ export function useChatSession() {
   }
 
   async function handleSend() {
-    const content = input.value.trim();
-    const files = attachments.value;
-    if ((!content && !files.length) || isStreaming.value || files.some(file => file.status !== "ready")) return;
-    chatError.value = "";
+    const draft = currentDraft.value;
+    const content = draft.input.trim();
+    const files = draft.attachments;
+    if (sendBlocked.value || (!content && !files.length) || files.some(file => file.status !== "ready")) return;
+    draft.chatError = "";
     const displayTitle = content || files[0]?.name || t("new_chat");
     if ((files.length || currentMessages.value.some(message => message.attachments?.length)) && !modelName.value.startsWith("qwen")) modelName.value = "qwen-plus";
     if (files.some(file => file.mimeType.startsWith("image/")) || currentMessages.value.some(message => message.attachments?.some(file => file.mimeType.startsWith("image/")))) modelName.value = "qwen3-vl-plus";
-    input.value = "";
-    attachments.value = [];
-    isStreaming.value = true;
+    draft.input = "";
+    draft.attachments = [];
+    let streamConversationId = currentConvId.value;
+    streamingConversationId.value = streamConversationId;
 
     const tempUserMessage = withRenderedContent({
       role: "user",
@@ -226,7 +247,6 @@ export function useChatSession() {
       status: "waiting",
     });
 
-    let streamConversationId = currentConvId.value;
     setConversationMessageState(streamConversationId, (state) => ({
       items: [...state.items, tempUserMessage, tempAssistantMessage],
       isLoaded: true,
@@ -271,6 +291,7 @@ export function useChatSession() {
           event.conversation_id,
           displayTitle,
         );
+        streamingConversationId.value = streamConversationId;
         updateMessageByTempId(streamConversationId, tempUserMessage._tempId, () => ({ message_id: event.user_message_id }));
         updateMessageByTempId(streamConversationId, tempAssistantId, () => ({ message_id: event.assistant_message_id }));
       },
@@ -283,12 +304,11 @@ export function useChatSession() {
       },
       onRetrieved(event) {
         if (["missing_bocha_api_key", "missing_user_dashscope_key", "remote_rag_disabled", "retrieval_error"].includes(event.meta?.reason)) {
-          chatError.value = event.meta.message;
+          draft.chatError = event.meta.message;
         }
       },
       onDone(event) {
-        const doneConversationId =
-          event.conversation_id || streamConversationId;
+        const doneConversationId = streamConversationId;
         updateMessageByTempId(doneConversationId, tempAssistantId, () => ({
           id: event.message_id,
           message_id: event.message_id,
@@ -309,7 +329,7 @@ export function useChatSession() {
             currentConversation.title = displayTitle.slice(0, 15);
           }
         }
-        persistConversationScroll(doneConversationId);
+        if (currentConvId.value === doneConversationId) persistConversationScroll(doneConversationId);
         sortConversationsByTimestamp();
         resetStreamingState();
       },
@@ -322,16 +342,18 @@ export function useChatSession() {
         resetStreamingState();
       },
       onError(error) {
-        chatError.value = error.code === "stream_interrupted"
+        draft.chatError = error.code === "stream_interrupted"
           ? t("stream_interrupted", "回答连接已中断，请重试")
           : error.code === "chat_timeout" ? t("stream_timeout", "回答超时，请重试")
           : error.message || String(error);
         if (!messageStarted) {
-          input.value = content;
-          attachments.value = files.map(({ previewUrl, ...file }) => file);
+          draft.input = content;
+          draft.attachments = files.map(({ previewUrl, ...file }) => file);
           setConversationMessageState(streamConversationId, (state) => ({ items: state.items.filter(message => message._tempId !== tempUserMessage._tempId) }));
-          if (chatError.value.includes("Qwen3-VL-Plus")) modelName.value = "qwen3-vl-plus";
-          else if (chatError.value.includes("Qwen")) modelName.value = "qwen-plus";
+          if (currentConvId.value === streamConversationId) {
+            if (draft.chatError.includes("Qwen3-VL-Plus")) modelName.value = "qwen3-vl-plus";
+            else if (draft.chatError.includes("Qwen")) modelName.value = "qwen-plus";
+          }
         }
         console.error("sendMessageStream error:", error);
         finalizeAssistantMessage(
@@ -372,7 +394,7 @@ export function useChatSession() {
   }
 
   async function removeConversation(conversation) {
-    if (conversations.value.length === 1) return;
+    if (conversations.value.length === 1 || conversation.id === streamingConversationId.value) return;
 
     if (!conversation._local) {
       await deleteConversation(conversation.id);
@@ -380,6 +402,7 @@ export function useChatSession() {
     conversations.value = conversations.value.filter((item) =>
       conversation._local ? item !== conversation : item.id !== conversation.id,
     );
+    delete drafts.value[conversation.id];
     delete messagesByConversation.value[
       getConversationStateKey(conversation.id)
     ];
@@ -416,10 +439,9 @@ export function useChatSession() {
   onUnmounted(abortCurrentStream);
 
   return {
-    input,
-    attachments,
-    chatError,
-    isStreaming,
+    currentDraft,
+    streamingConversationId,
+    sendBlocked,
     useNetwork,
     modelName,
     messagesContainerRef,

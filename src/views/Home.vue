@@ -7,6 +7,7 @@
         :sidebarOpen="sidebarOpen"
         :conversations="conversations"
         :currentConvId="currentConvId"
+        :streamingConversationId="streamingConversationId"
         :createNewConversation="createNewConversation"
         :deleteConversation="removeConversation"
         :renameConversation="renameConversation"
@@ -39,6 +40,18 @@
           <h1>CuproAgent</h1>
           <p class="subtitle">{{ t("home_subtitle") }}</p>
         </div>
+        <button
+          class="language-toggle"
+          type="button"
+          role="switch"
+          :aria-checked="locale === 'en'"
+          aria-label="English / 英文"
+          :title="locale === 'zh' ? '切换到英文' : 'Switch to Chinese'"
+          @click="setLocale(locale === 'zh' ? 'en' : 'zh')"
+        >
+          <span :class="{ 'is-active': locale === 'zh' }" lang="zh">中</span>
+          <span :class="{ 'is-active': locale === 'en' }" lang="en">EN</span>
+        </button>
       </header>
 
       <!-- 消息展示容器 -->
@@ -48,7 +61,7 @@
         @scroll="handleMessagesScroll"
       >
         <!-- 无消息时显示欢迎页 + 快捷指令 -->
-        <ChatWelcome v-if="showWelcomeScreen" @suggest="input = $event" />
+        <ChatWelcome v-if="showWelcomeScreen" @suggest="currentDraft.input = $event" />
 
         <!-- 有消息时显示消息列表 -->
         <ChatMessageList
@@ -62,15 +75,17 @@
 
       <!-- 底部输入框区域 -->
       <ChatComposer
-        v-model="input"
+        v-model="currentDraft.input"
+        :draft="currentDraft"
         v-model:model-name="modelName"
         v-model:use-network="useNetwork"
-        v-model:attachments="attachments"
-        :chat-error="chatError"
-        :is-streaming="isStreaming"
+        v-model:attachments="currentDraft.attachments"
+        :chat-error="currentDraft.chatError"
+        :is-streaming="streamingConversationId !== null && streamingConversationId === currentConvId"
+        :send-blocked="sendBlocked"
         @send="handleSend"
         @stop="abortCurrentStream"
-        @clear-error="chatError = ''"
+        @clear-error="currentDraft.chatError = ''"
       />
     </main>
   </div>
@@ -85,13 +100,12 @@ import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatWelcome from "@/components/chat/ChatWelcome.vue";
 import ChatMessageList from "@/components/chat/ChatMessageList.vue";
 import { consumePendingFlashMessage } from "@/utils/flashMessage";
-import { t } from "@/i18n";
+import { t, locale, setLocale } from "@/i18n";
 
 const {
-  input,
-  attachments,
-  chatError,
-  isStreaming,
+  currentDraft,
+  streamingConversationId,
+  sendBlocked,
   useNetwork,
   modelName,
   messagesContainerRef,
@@ -231,6 +245,7 @@ onUnmounted(() => clearTimeout(homeToastTimer));
 
 .chat-main {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   max-width: 100%;
@@ -263,6 +278,48 @@ onUnmounted(() => clearTimeout(homeToastTimer));
 
 .menu-btn:hover {
   background: rgba(255, 140, 0, 0.1);
+}
+
+.header-content {
+  min-width: 0;
+}
+
+.language-toggle {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid #ffe0bd;
+  border-radius: 999px;
+  background: #fff4e6;
+  color: #996b3c;
+  font: inherit;
+  cursor: pointer;
+}
+
+.language-toggle span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 30px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.language-toggle .is-active {
+  background: #ff8c00;
+  color: #fff;
+}
+
+.language-toggle:hover {
+  border-color: #ffb45c;
+}
+
+.language-toggle:focus-visible {
+  outline: 2px solid #c46600;
+  outline-offset: 3px;
 }
 
 .header-content h1 {

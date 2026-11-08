@@ -28,18 +28,6 @@
             </div>
 
             <div class="dropdown-menu">
-              <div class="menu-item language-item">
-                <div class="language-item-content">
-                  <Settings class="menu-icon" />
-                  <el-switch
-                    class="language-switch"
-                    v-model="isEnglish"
-                    :active-text="t('lang_en_short')"
-                    :inactive-text="t('lang_zh_short')"
-                  />
-                </div>
-              </div>
-
               <button class="menu-item" @click="showModelSettings = true; isOpen = false">
                 <KeyRound class="menu-icon" />
                 <span class="menu-text">{{ locale === 'zh' ? '模型服务设置' : 'Model services' }}</span>
@@ -78,28 +66,19 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from "vue";
-import { User, Settings, HelpCircle, LogOut, KeyRound } from "lucide-vue-next";
+import { computed, onMounted, ref } from "vue";
+import { User, HelpCircle, LogOut, KeyRound } from "lucide-vue-next";
 import { ElMessage, ElMessageBox } from "element-plus";
 import router from "@/router";
 import UserDetailDialog from "@/components/UserDetailDialog.vue";
 import ModelSettingsDialog from "@/components/ModelSettingsDialog.vue";
 import { getCurrentUser, userLogout } from "@/api";
-import { t, locale, setLocale } from "@/i18n";
+import { t, locale } from "@/i18n";
 
 const isOpen = ref(false);
 const showUserDetail = ref(false);
 const showModelSettings = ref(false);
 const currentUser = ref(null);
-
-const isEnglish = computed({
-  get: () => locale.value === "en",
-  set: async (value) => {
-    setLocale(value ? "en" : "zh");
-    await nextTick();
-    isOpen.value = false;
-  },
-});
 
 const username = computed(
   () => currentUser.value?.username || t("default_user"),
@@ -303,19 +282,6 @@ onMounted(() => {
   cursor: pointer;
   font-weight: 500;
   position: relative;
-}
-
-.language-item {
-  justify-content: space-between;
-  align-items: center;
-  min-height: 48px;
-}
-
-.language-item-content {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
 }
 
 .menu-item::before {

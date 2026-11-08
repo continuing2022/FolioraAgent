@@ -19,7 +19,9 @@ export function useChatScroll({
   }
 
   async function scrollToBottom(behavior = "auto") {
+    const conversationId = currentConvId.value;
     await nextTick();
+    if (currentConvId.value !== conversationId) return;
     messagesEndRef.value?.scrollIntoView({ behavior, block: "end" });
     persistConversationScroll();
   }

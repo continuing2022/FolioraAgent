@@ -28,7 +28,7 @@
           <IconChat width="16" height="16" />
           <div class="conv-info">
             <div class="conv-title" :title="conv.title">{{ conv.title }}</div>
-            <div class="conv-time">{{ formatTime(conv.timestamp) }}</div>
+            <div class="conv-time">{{ conv.id === streamingConversationId ? (locale === "zh" ? "回复中…" : "Responding…") : formatTime(conv.timestamp) }}</div>
           </div>
           <div class="conversation-actions">
             <button
@@ -39,7 +39,7 @@
               <IconEdit width="14" height="14" />
             </button>
             <button
-              v-if="conversations.length > 1"
+              v-if="conversations.length > 1 && conv.id !== streamingConversationId"
               class="action-btn delete-btn"
               :title="t('delete_conversation')"
               @click.stop="handleDelete(conv)"
@@ -61,7 +61,7 @@
 import { ElMessage, ElMessageBox } from "element-plus";
 import UserProfile from "./userProfile.vue";
 import { IconChat, IconClose, IconEdit, IconPlus, IconTrash } from "./icons";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 
 const props = defineProps({
   sidebarOpen: Boolean,
@@ -70,6 +70,7 @@ const props = defineProps({
     default: () => [],
   },
   currentConvId: [Number, String],
+  streamingConversationId: [Number, String],
   createNewConversation: Function,
   deleteConversation: Function,
   renameConversation: Function,

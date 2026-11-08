@@ -31,9 +31,11 @@ export function normalizeMessagesResponse(response) {
   });
 }
 
+let nextLocalConversationId = 0;
+
 export function createLocalConversation(title, timestamp = Date.now()) {
   return {
-    id: undefined,
+    id: `local-${++nextLocalConversationId}`,
     title,
     timestamp,
     _local: true,

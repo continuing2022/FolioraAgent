@@ -31,9 +31,8 @@ export function useConversationMessages() {
       return existingState;
     }
 
-    const nextState = createConversationMessageState();
-    messagesByConversation.value[stateKey] = nextState;
-    return nextState;
+    messagesByConversation.value[stateKey] = createConversationMessageState();
+    return messagesByConversation.value[stateKey];
   }
 
   function setConversationMessageState(conversationId, updater) {
@@ -130,10 +129,15 @@ export function useConversationMessages() {
         ...(beforeMessageId ? { beforeMessageId } : {}),
       });
       const normalizedMessages = response.messages.map(withRenderedContent);
+      // A send may have added optimistic messages while the history request was pending.
+      const currentItems = getConversationMessageState(conversationId).items;
+      if (!isHistoryLoad && currentItems !== currentState.items) return;
 
       setConversationMessageState(conversationId, (state) => ({
         items: isHistoryLoad
-          ? mergeMessages(normalizedMessages, state.items)
+          ? mergeMessages(normalizedMessages.filter(message =>
+              !state.items.some(item => item.message_id === message.message_id),
+            ), state.items)
           : normalizedMessages,
         hasMore: response.hasMore,
         oldestLoadedMessageId:
