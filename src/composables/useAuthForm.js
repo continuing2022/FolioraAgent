@@ -1,6 +1,12 @@
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { userLogin, userRegister, userResetPassword, requestPasswordReset } from "@/api";
+import {
+  getRegistrationConfig,
+  requestPasswordReset,
+  userLogin,
+  userRegister,
+  userResetPassword,
+} from "@/api";
 import { t } from "@/i18n";
 import router from "@/router";
 import { setAuthSession, clearAuthSession } from "@/utils/authStorage";
@@ -21,6 +27,8 @@ export function useAuthForm() {
   const isForgotPassword = computed(() => mode.value === "forgot-password");
   const isResetPassword = computed(() => mode.value === "reset-password");
   const isLoading = ref(false);
+  const isRegistrationConfigLoading = ref(false);
+  const inviteCodeRequired = ref(false);
   const rememberMe = ref(true);
 
   const formData = reactive({
@@ -28,6 +36,7 @@ export function useAuthForm() {
     email: "",
     password: "",
     confirmPassword: "",
+    inviteCode: "",
   });
 
   const serverErrors = reactive({
@@ -35,6 +44,7 @@ export function useAuthForm() {
     email: "",
     password: "",
     confirmPassword: "",
+    inviteCode: "",
   });
 
   const isRegister = computed(() => mode.value === "register");
@@ -93,6 +103,9 @@ export function useAuthForm() {
     "email already registered": ["auth_email_registered", "该邮箱已被注册"],
     "email already in use": ["auth_email_registered", "该邮箱已被注册"],
     "email not registered": ["auth_email_not_registered", "该邮箱尚未注册"],
+    "invite code required": ["err_enter_invite_code", "请输入邀请码"],
+    "invalid invite code": ["err_invalid_invite_code", "邀请码不正确"],
+    "registration temporarily unavailable": ["register_unavailable", "注册暂不可用，请稍后重试"],
     "validation failed": ["auth_validation_failed", "请先修正表单中的错误"],
   };
 
@@ -207,6 +220,7 @@ export function useAuthForm() {
     formData.username = "";
     formData.password = "";
     formData.confirmPassword = "";
+    formData.inviteCode = "";
     if (!preserveEmail) {
       formData.email = "";
     }
@@ -219,6 +233,26 @@ export function useAuthForm() {
     return switchMode("forgot-password", { preserveEmail: true });
   }
 
+  watch(isRegister, async (registering, _, onCleanup) => {
+    inviteCodeRequired.value = false;
+    isRegistrationConfigLoading.value = registering;
+    if (!registering) return;
+
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+
+    try {
+      const config = await getRegistrationConfig(controller.signal);
+      if (!controller.signal.aborted) {
+        inviteCodeRequired.value = config?.inviteCodeRequired === true;
+      }
+    } catch {
+      // The registration response can still tell us whether to show the field.
+    } finally {
+      if (!controller.signal.aborted) isRegistrationConfigLoading.value = false;
+    }
+  }, { flush: "sync" });
+
   watch(() => router.currentRoute.value.hash, async (hash) => {
     const token = new URLSearchParams(hash.slice(1)).get("reset-token");
     if (!token) return;
@@ -230,7 +264,7 @@ export function useAuthForm() {
   }, { immediate: true });
 
   async function handleSubmit() {
-    if (!formRef.value || isLoading.value) return;
+    if (!formRef.value || isLoading.value || isRegistrationConfigLoading.value) return;
 
     formData.email = normalizeEmail(formData.email);
     if (isRegister.value) {
@@ -286,6 +320,7 @@ export function useAuthForm() {
         username: formData.username,
         email: formData.email,
         password: formData.password,
+        inviteCode: inviteCodeRequired.value ? formData.inviteCode.trim() : undefined,
       });
 
       ElMessage.success(t("register_success", "注册成功，请登录"));
@@ -293,6 +328,7 @@ export function useAuthForm() {
     } catch (err) {
       const fieldErrors = err?.fieldErrors;
       if (fieldErrors && typeof fieldErrors === "object") {
+        if (isRegister.value && fieldErrors.inviteCode) inviteCodeRequired.value = true;
         applyServerErrors(fieldErrors);
         const firstField = Object.keys(fieldErrors)[0];
         await nextTick();
@@ -313,6 +349,8 @@ export function useAuthForm() {
     isForgotPassword,
     isResetPassword,
     isLoading,
+    isRegistrationConfigLoading,
+    inviteCodeRequired,
     rememberMe,
     formData,
     serverErrors,

@@ -10,7 +10,7 @@ let refreshPromise = null;
 let authOperationTail = Promise.resolve();
 const REFRESH_ENDPOINT = "/auth/refresh";
 const PUBLIC_AUTH_PATHS = new Set([
-  "/auth/login", "/auth/register", "/auth/forgot-password",
+  "/auth/login", "/auth/register", "/auth/registration-config", "/auth/forgot-password",
   "/auth/reset-password", "/auth/logout", REFRESH_ENDPOINT,
 ]);
 

@@ -13,6 +13,11 @@ export async function userRegister(payload) {
   return res.data;
 }
 
+export async function getRegistrationConfig(signal) {
+  const res = await api.get("/auth/registration-config", { signal });
+  return res.data;
+}
+
 export async function requestPasswordReset(payload) {
   const res = await api.post("/auth/forgot-password", payload);
   return res.data;

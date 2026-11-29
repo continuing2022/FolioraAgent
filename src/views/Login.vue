@@ -136,6 +136,29 @@
               </el-input>
             </el-form-item>
 
+            <el-form-item
+              v-if="isRegister && inviteCodeRequired"
+              prop="inviteCode"
+              class="auth-form-item"
+              :error="serverErrors.inviteCode"
+            >
+              <el-input
+                v-model="formData.inviteCode"
+                class="auth-input"
+                type="password"
+                show-password
+                autocomplete="off"
+                aria-required="true"
+                :aria-label="t('invite_code')"
+                :placeholder="t('err_enter_invite_code')"
+                @input="clearServerError('inviteCode')"
+              >
+                <template #prefix>
+                  <KeyRound size="18" class="input-icon" />
+                </template>
+              </el-input>
+            </el-form-item>
+
             <div class="form-options" v-if="isLogin">
               <el-checkbox v-model="rememberMe">{{
                 t("remember_me")
@@ -152,11 +175,11 @@
             <el-button
               native-type="submit"
               class="submit-btn"
-              :loading="isLoading"
-              :disabled="isLoading"
+              :loading="isLoading || isRegistrationConfigLoading"
+              :disabled="isLoading || isRegistrationConfigLoading"
             >
               <span>{{ submitText }}</span>
-              <ArrowRight v-if="!isLoading" size="18" />
+              <ArrowRight v-if="!isLoading && !isRegistrationConfigLoading" size="18" />
             </el-button>
           </el-form>
 
@@ -182,7 +205,7 @@
 </template>
 
 <script setup>
-import { Mail, Lock, User, ArrowRight } from "lucide-vue-next";
+import { Mail, Lock, User, ArrowRight, KeyRound } from "lucide-vue-next";
 import { t } from "@/i18n";
 import { useAuthForm } from "@/composables/useAuthForm";
 
@@ -193,6 +216,8 @@ const {
   isForgotPassword,
   isResetPassword,
   isLoading,
+  isRegistrationConfigLoading,
+  inviteCodeRequired,
   rememberMe,
   formData,
   serverErrors,
