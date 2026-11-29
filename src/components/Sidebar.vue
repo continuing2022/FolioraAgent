@@ -2,8 +2,8 @@
   <aside class="sidebar" :class="{ open: sidebarOpen }">
     <div class="sidebar-header">
       <div class="brand">
-        <div class="logo">CU</div>
-        <span class="brand-name">CuproAgent</span>
+        <div class="logo" aria-hidden="true">F</div>
+        <span class="brand-name">{{ t("brand_name") }}</span>
       </div>
       <button class="close-sidebar" @click="setSidebarOpen(false)">
         <IconClose width="20" height="20" />

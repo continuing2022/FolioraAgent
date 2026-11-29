@@ -31,6 +31,7 @@ export function useChatSession() {
   const isStreaming = computed(() => streamingConversationId.value !== null);
 
   const useNetwork = ref(false);
+  const useKnowledge = ref(false);
 
   const modelName = ref("qwen-plus");
 
@@ -262,6 +263,7 @@ export function useChatSession() {
     const payload = {
       content,
       model: modelName.value,
+      knowledge: useKnowledge.value,
       attachment_ids: files.map(file => file.id),
     };
 
@@ -303,7 +305,7 @@ export function useChatSession() {
         );
       },
       onRetrieved(event) {
-        if (["missing_bocha_api_key", "missing_user_dashscope_key", "remote_rag_disabled", "retrieval_error"].includes(event.meta?.reason)) {
+        if (["missing_bocha_api_key", "retrieval_error"].includes(event.meta?.reason)) {
           draft.chatError = event.meta.message;
         }
       },
@@ -443,6 +445,7 @@ export function useChatSession() {
     streamingConversationId,
     sendBlocked,
     useNetwork,
+    useKnowledge,
     modelName,
     messagesContainerRef,
     messagesEndRef,

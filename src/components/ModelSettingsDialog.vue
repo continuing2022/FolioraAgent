@@ -25,7 +25,7 @@
       </form>
       <el-button v-if="!loaded" @click="load">{{ zh ? '重新加载' : 'Retry' }}</el-button>
     </template>
-    <p class="settings-note">{{ zh ? '百炼 Key 用于 Qwen、图片理解和知识库向量检索；DeepSeek Key 用于 DeepSeek 对话，博查 Key 用于联网搜索。摘要使用当前模型所属服务商。只配置 DeepSeek 时可正常聊天，知识库检索需另配百炼 Key。未配置或失效时不会使用平台公用 Key。' : 'Bailian powers Qwen, vision and knowledge retrieval. DeepSeek powers DeepSeek chat, and Bocha powers web search. Summaries use the selected provider. Knowledge retrieval also requires a Bailian key. Platform keys are never used as a fallback.' }}</p>
+    <p class="settings-note">{{ zh ? '百炼 Key 用于 Qwen 和图片理解，DeepSeek Key 用于 DeepSeek 对话，博查 Key 用于联网搜索。使用知识库时，相关资料片段会交给当前选择的模型作答。' : 'Bailian powers Qwen and vision, DeepSeek powers DeepSeek chat, and Bocha powers web search. When the knowledge base is enabled, relevant excerpts are sent to the selected chat model.' }}</p>
     <template #footer><el-button @click="visible = false">{{ zh ? '关闭' : 'Close' }}</el-button></template>
   </el-dialog>
 </template>

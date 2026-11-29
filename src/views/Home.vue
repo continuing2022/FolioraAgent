@@ -37,7 +37,7 @@
           <IconMenu />
         </button>
         <div class="header-content">
-          <h1>CuproAgent</h1>
+          <h1>{{ t("brand_name") }}</h1>
           <p class="subtitle">{{ t("home_subtitle") }}</p>
         </div>
         <button
@@ -79,6 +79,7 @@
         :draft="currentDraft"
         v-model:model-name="modelName"
         v-model:use-network="useNetwork"
+        v-model:use-knowledge="useKnowledge"
         v-model:attachments="currentDraft.attachments"
         :chat-error="currentDraft.chatError"
         :is-streaming="streamingConversationId !== null && streamingConversationId === currentConvId"
@@ -107,6 +108,7 @@ const {
   streamingConversationId,
   sendBlocked,
   useNetwork,
+  useKnowledge,
   modelName,
   messagesContainerRef,
   messagesEndRef,

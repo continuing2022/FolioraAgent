@@ -1,6 +1,6 @@
 <template>
   <div class="welcome-screen">
-    <div class="welcome-logo">CU</div>
+    <div class="welcome-logo" aria-hidden="true">F</div>
     <h2>{{ t("welcome_title") }}</h2>
     <p>{{ t("welcome_desc") }}</p>
     <div class="suggestion-cards">
@@ -41,13 +41,13 @@ const emit = defineEmits(["suggest"]);
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  min-height: 100%;
   text-align: center;
 }
 
 .welcome-logo {
-  width: 80px;
-  height: 80px;
+  width: 64px;
+  height: 64px;
   background: linear-gradient(135deg, #ffb84d 0%, #ff8c00 100%);
   border-radius: 20px;
   display: flex;
@@ -56,7 +56,7 @@ const emit = defineEmits(["suggest"]);
   font-size: 32px;
   font-weight: 700;
   color: white;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   box-shadow: 0 8px 24px rgba(255, 140, 0, 0.2);
 }
 
@@ -69,19 +69,19 @@ const emit = defineEmits(["suggest"]);
 .welcome-screen > p {
   font-size: 16px;
   color: #666;
-  margin-bottom: 40px;
+  margin-bottom: 24px;
 }
 
 .suggestion-cards {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
   max-width: 600px;
   width: 100%;
 }
 
 .suggestion-card {
-  padding: 20px;
+  padding: 12px;
   background: white;
   border: 2px solid rgba(255, 140, 0, 0.15);
   border-radius: 12px;
@@ -97,12 +97,13 @@ const emit = defineEmits(["suggest"]);
 
 .card-icon {
   font-size: 28px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .card-title {
   font-size: 14px;
   font-weight: 500;
   color: #2d2d2d;
+  overflow-wrap: anywhere;
 }
 </style>

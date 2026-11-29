@@ -11,8 +11,14 @@
 </template>
 
 <script setup>
-import { t } from "@/i18n";
+import { watchEffect } from "vue";
+import { locale, t } from "@/i18n";
 import { isRouteLoading } from "@/utils/routeLoading";
+
+watchEffect(() => {
+  document.title = t("brand_name");
+  document.documentElement.lang = locale.value === "en" ? "en" : "zh-CN";
+});
 </script>
 <style lang="scss" scoped>
 * {

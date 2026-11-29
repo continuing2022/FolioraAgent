@@ -15,18 +15,28 @@
           <el-option label="DeepSeek-v4-Pro" value="deepseek-v4-pro" />
         </el-select>
 
-        <div class="network-toggle" :class="{ 'is-network': useNetwork }">
-          <span class="toggle-label toggle-label-local">
-            {{ locale === "zh" ? "本地" : "Local" }}
-          </span>
-          <el-switch
-            v-model="useNetwork"
-            size="small"
-            class="network-switch-control"
-          />
-          <span class="toggle-label toggle-label-web">
-            {{ locale === "zh" ? "联网" : "Web" }}
-          </span>
+        <div class="retrieval-controls">
+          <div class="network-toggle" :class="{ 'is-active': useKnowledge }">
+            <el-switch
+              v-model="useKnowledge"
+              size="small"
+              class="network-switch-control"
+              :aria-label="locale === 'zh' ? '参考知识库' : 'Consult knowledge base'"
+            />
+            <button type="button" class="knowledge-button" @click="showKnowledge = true">
+              <BookOpen :size="14" aria-hidden="true" />
+              {{ locale === "zh" ? "知识库" : "Knowledge base" }}
+            </button>
+          </div>
+          <div class="network-toggle" :class="{ 'is-active': useNetwork }">
+            <el-switch
+              v-model="useNetwork"
+              size="small"
+              class="network-switch-control"
+              :aria-label="locale === 'zh' ? '联网搜索' : 'Web search'"
+            />
+            <span>{{ locale === "zh" ? "联网搜索" : "Web search" }}</span>
+          </div>
         </div>
       </div>
 
@@ -76,26 +86,29 @@
         </button>
       </div>
     </div>
-    <div class="input-hint">{{ t("input_hint") }}</div>
+    <KnowledgeDialog v-model="showKnowledge" @added="useKnowledge = true" />
   </div>
 </template>
 
 <script setup>
 import { computed, onUnmounted, ref, watch } from "vue";
-import { Paperclip } from "lucide-vue-next";
+import { BookOpen, Paperclip } from "lucide-vue-next";
 import { uploadAttachment, deleteAttachment } from "@/api/attachments";
+import KnowledgeDialog from "@/components/chat/KnowledgeDialog.vue";
 import { IconSend, IconStop } from "@/components/icons";
 import { locale, t } from "@/i18n";
 
 const input = defineModel({ type: String, required: true });
 const modelName = defineModel("modelName", { type: String, required: true });
 const useNetwork = defineModel("useNetwork", { type: Boolean, required: true });
+const useKnowledge = defineModel("useKnowledge", { type: Boolean, required: true });
 const attachments = defineModel("attachments", { type: Array, default: () => [] });
 const props = defineProps({ isStreaming: Boolean, sendBlocked: Boolean, chatError: String, draft: Object });
 const emit = defineEmits(["send", "stop", "clear-error"]);
 const textareaRef = ref(null);
 const fileInputRef = ref(null);
 const uploadError = ref("");
+const showKnowledge = ref(false);
 const isUploading = computed(() => attachments.value.some(file => file.status === "uploading"));
 const previewUrls = new Set();
 let disposed = false;
@@ -259,42 +272,46 @@ watch(
   width: 168px;
 }
 
+.retrieval-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .network-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 4px 9px;
   border-radius: 999px;
   background: linear-gradient(180deg, #fffdfa 0%, #fff5e8 100%);
   border: 1px solid rgba(255, 184, 77, 0.42);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 8px 18px rgba(255, 140, 0, 0.06);
-}
-
-.toggle-label {
   font-size: 13px;
   font-weight: 600;
-  line-height: 1;
-  transition:
-    color 0.2s ease,
-    opacity 0.2s ease;
+  color: #67584a;
 }
 
-.toggle-label-local {
-  color: #ff8c00;
+.network-toggle.is-active {
+  color: #8c4900;
 }
 
-.toggle-label-web {
-  color: #9c8a77;
+.knowledge-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.network-toggle.is-network .toggle-label-local {
-  color: #b8a797;
-}
-
-.network-toggle.is-network .toggle-label-web {
-  color: #ff8c00;
+.knowledge-button:hover {
+  text-decoration: underline;
 }
 
 .input-main {
@@ -349,13 +366,6 @@ watch(
   cursor: not-allowed;
 }
 
-.input-hint {
-  text-align: center;
-  font-size: 12px;
-  color: #999;
-  margin-top: 12px;
-}
-
 .stop-btn {
   width: 40px;
   height: 40px;
@@ -385,13 +395,6 @@ watch(
 
 @media (max-width: 640px) {
   .model-select {
-    width: 100%;
-  }
-}
-
-@media (max-width: 640px) {
-  .network-toggle {
-    justify-content: center;
     width: 100%;
   }
 }

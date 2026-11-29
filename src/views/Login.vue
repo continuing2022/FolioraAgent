@@ -9,8 +9,8 @@
     <div class="auth-content">
       <div class="brand-section">
         <div class="brand-logo">
-          <div class="logo-circle">CU</div>
-          <h1 class="brand-title">CuproAgent</h1>
+          <div class="logo-circle" aria-hidden="true">F</div>
+          <h1 class="brand-title">{{ t("brand_name") }}</h1>
         </div>
         <p class="brand-desc">{{ t("brand_desc") }}</p>
 
@@ -23,17 +23,17 @@
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">&#128274;</div>
+          <div class="feature-icon">&#128218;</div>
             <div class="feature-text">
-              <h3>{{ t("feature_privacy_title") }}</h3>
-              <p>{{ t("feature_privacy_desc") }}</p>
+            <h3>{{ t("feature_knowledge_title") }}</h3>
+            <p>{{ t("feature_knowledge_desc") }}</p>
             </div>
           </div>
           <div class="feature-item">
-            <div class="feature-icon">&#9889;</div>
+          <div class="feature-icon">&#128260;</div>
             <div class="feature-text">
-              <h3>{{ t("feature_speed_title") }}</h3>
-              <p>{{ t("feature_speed_desc") }}</p>
+            <h3>{{ t("feature_models_title") }}</h3>
+            <p>{{ t("feature_models_desc") }}</p>
             </div>
           </div>
         </div>
