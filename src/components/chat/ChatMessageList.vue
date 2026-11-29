@@ -15,23 +15,29 @@
       <div class="message-avatar">
         {{ msg.role === "user" ? "U" : "CU" }}
       </div>
-      <div class="message-content">
-        <MessageAttachments v-if="msg.attachments?.length" :files="msg.attachments" />
-        <!-- AI 思考中动画 -->
-        <template v-if="msg.role === 'assistant' && msg.isThinking">
-          <div class="thinking-bubble">
-            <span class="thinking-dots" aria-hidden="true">
-              <span></span>
-              <span></span>
-              <span></span>
-            </span>
+      <div class="message-body">
+        <div class="message-content">
+          <MessageAttachments v-if="msg.attachments?.length" :files="msg.attachments" />
+          <!-- AI 思考中动画 -->
+          <template v-if="msg.role === 'assistant' && msg.isThinking">
+            <div class="thinking-bubble">
+              <span class="thinking-dots" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </span>
+            </div>
+          </template>
+          <!-- 渲染 markdown 消息 -->
+          <div v-else class="markdown-body" @click="copyCode" v-html="msg.renderedHtml"></div>
+          <div v-if="msg.role === 'assistant' && (['aborted', 'error', 'timeout'].includes(msg.status) || (msg.status === 'streaming' && !msg._tempId))" class="history-status" role="status">
+            {{ locale === 'zh' ? '此回答未完成' : 'This response is incomplete' }}
           </div>
-        </template>
-        <!-- 渲染 markdown 消息 -->
-        <div v-else class="markdown-body" @click="copyCode" v-html="msg.renderedHtml"></div>
-        <div v-if="msg.role === 'assistant' && (['aborted', 'error', 'timeout'].includes(msg.status) || (msg.status === 'streaming' && !msg._tempId))" class="history-status" role="status">
-          {{ locale === 'zh' ? '此回答未完成' : 'This response is incomplete' }}
         </div>
+        <MessageActions
+          v-if="msg.role === 'assistant' && msg.content?.trim() && !msg.isThinking && (msg.status !== 'streaming' || !msg._tempId)"
+          :content="msg.content"
+        />
       </div>
     </div>
     <!-- 消息滚动到底部的锚点 -->
@@ -42,7 +48,9 @@
 <script setup>
 import { locale } from "@/i18n";
 import { onUnmounted } from "vue";
+import { copyText } from "@/utils/clipboard";
 import MessageAttachments from "./MessageAttachments.vue";
+import MessageActions from "./MessageActions.vue";
 import "./markdown.css";
 defineProps({
   messages: { type: Array, required: true },
@@ -55,7 +63,7 @@ async function copyCode(event) {
   const code = button.closest(".code-block")?.querySelector("pre code");
   if (!code) return;
   try {
-    await navigator.clipboard.writeText(code.textContent);
+    await copyText(code.textContent);
     if (button.isConnected) button.textContent = locale.value === "zh" ? "已复制" : "Copied";
   } catch {
     if (button.isConnected) button.textContent = locale.value === "zh" ? "复制失败" : "Copy failed";
@@ -118,9 +126,12 @@ onUnmounted(() => copyTimers.forEach(clearTimeout));
   color: #ff8c00;
 }
 
-.message-content {
+.message-body {
   min-width: 0;
   flex: 1;
+}
+
+.message-content {
   padding: 12px 16px;
   line-height: 1.8;
   font-size: 15px;
@@ -135,7 +146,6 @@ onUnmounted(() => copyTimers.forEach(clearTimeout));
   background: linear-gradient(135deg, #ffb84d 0%, #ff8c00 100%);
   color: white;
   border-radius: 12px 12px 4px 12px;
-  margin-right: auto;
 }
 
 .message.assistant .message-content {
