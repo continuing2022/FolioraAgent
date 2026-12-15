@@ -188,7 +188,7 @@ const {
   --accent-shadow-strong: rgba(255, 122, 31, 0.4);
 
   background: linear-gradient(135deg, #fff8f3 0%, #ffffff 100%);
-  min-height: 100vh;
+  min-height: 100%;
 }
 
 /* 页面头部 */

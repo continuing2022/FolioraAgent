@@ -95,4 +95,25 @@ body,
   padding: 0;
   height: 100%;
 }
+
+body:has(.icp-footer:not([hidden])) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+body:has(.icp-footer:not([hidden])) #app {
+  overflow-y: auto;
+}
+
+.icp-footer {
+  padding: 0.375rem 1rem max(0.375rem, env(safe-area-inset-bottom));
+  background: #fffbf5;
+  color: #666;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.icp-footer a {
+  color: inherit;
+}
 </style>

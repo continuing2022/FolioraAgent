@@ -174,7 +174,7 @@ onUnmounted(() => clearTimeout(homeToastTimer));
 
 .oragen-container {
   display: flex;
-  height: 100vh;
+  height: 100%;
   background: #fffbf5;
   color: #2d2d2d;
   overflow: hidden;
